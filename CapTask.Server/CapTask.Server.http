@@ -1,0 +1,11 @@
+@CapTask.Server_HostAddress = http://localhost:5233
+
+GET {{CapTask.Server_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{CapTask.Server_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

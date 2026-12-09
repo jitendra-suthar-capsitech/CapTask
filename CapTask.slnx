@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="captask.client/captask.client.esproj">
+    <Build />
+    <Deploy />
+  </Project>
+  <Project Path="CapTask.Server/CapTask.Server.csproj" />
+</Solution>
