@@ -48,7 +48,8 @@ builder.Services.AddSwaggerGen(op =>
         Name ="Authorization",
         Type = SecuritySchemeType.Http,
         Scheme = "Bearer",
-        BearerFormat = "JWT"
+        BearerFormat = "JWT",
+        In = ParameterLocation.
     });
 });
 
