@@ -1,5 +1,9 @@
-using MongoDB.Driver;
+using CapTask.Server.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using MongoDB.Driver;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +19,29 @@ builder.Services.AddSingleton<IMongoDatabase>(d =>
 
     return client.GetDatabase(db);
 });
+builder.Services.AddScoped<TokenServices>();
+builder.Services.AddScoped<UserServices>();
+builder.Services.AddScoped<AuthServices>();
+
+builder.Services.AddAuthentication(op =>
+{
+    op.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    op.DefaultChallengeScheme= JwtBearerDefaults.AuthenticationScheme;
+    op.DefaultScheme= JwtBearerDefaults.AuthenticationScheme;
+
+}).AddJwtBearer(op =>
+{
+    op.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateLifetime = true,
+        ValidateIssuerSigningKey = true,
+        ValidIssuer = builder.Configuration["Jwt:Issuer"],
+        ValidAudience = builder.Configuration["Jwt:Audience"],
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+    };
+});
 
 var specificCORS = "_capTaskSpecificCORS";
 
@@ -28,28 +55,29 @@ builder.Services.AddCors(op =>
                   .AllowAnyMethod()
                   .AllowCredentials();
         });
-
-    op.AddPolicy(name: "fssfsf", p =>
-    {
-
-    });
 });
 
 builder.Services.AddSwaggerGen(op =>
 {
-    op.SwaggerDoc("V1", new OpenApiInfo
+    op.SwaggerDoc("v1", new OpenApiInfo
     {
         Title = "CapTask",
-        Version = "V1"
+        Version = "v1"
     });
 
     op.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
-        Name ="Authorization",
+        Name = "Authorization",
         Type = SecuritySchemeType.Http,
         Scheme = "Bearer",
         BearerFormat = "JWT",
-        In = ParameterLocation.
+        In = ParameterLocation.Header,
+        Description = "Enter the JWT to authorize."
+    });
+
+    op.AddSecurityRequirement(doc => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", doc)] = []
     });
 });
 
