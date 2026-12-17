@@ -6,7 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace CapTask.Server.Models
 {
-    public class User
+    public class User 
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
@@ -34,13 +34,10 @@ namespace CapTask.Server.Models
         public bool IsActive { get; set; } = true;
 
         [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
-        /// <summary>
-        /// DateTimeOffset Stores the exact offset from UTC (e.g., +05:30)
-        /// </summary>
-        public DateTimeOffset? CreatedAt { get; set; }
+        public DateTime? CreatedAt { get; set; }
 
         [BsonDateTimeOptions(Kind = DateTimeKind.Utc)]
-        public DateTimeOffset? LastLoginAt { get; set; }
+        public DateTime? LastLoginAt { get; set; }
     }
 
 

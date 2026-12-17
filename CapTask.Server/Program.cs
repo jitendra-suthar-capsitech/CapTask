@@ -19,15 +19,15 @@ builder.Services.AddSingleton<IMongoDatabase>(d =>
 
     return client.GetDatabase(db);
 });
-builder.Services.AddScoped<TokenServices>();
-builder.Services.AddScoped<UserServices>();
-builder.Services.AddScoped<AuthServices>();
+builder.Services.AddScoped<IAuthServices, AuthServices>();
+builder.Services.AddScoped<IUserServices, UserServices>();
+builder.Services.AddScoped<ITokenServices, TokenServices>();
 
 builder.Services.AddAuthentication(op =>
 {
     op.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    op.DefaultChallengeScheme= JwtBearerDefaults.AuthenticationScheme;
-    op.DefaultScheme= JwtBearerDefaults.AuthenticationScheme;
+    op.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+    op.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
 
 }).AddJwtBearer(op =>
 {

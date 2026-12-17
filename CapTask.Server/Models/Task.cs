@@ -31,11 +31,11 @@ namespace CapTask.Server.Models
 
         public List<TaskAssignment> Assignments { get; set; } = [];
 
-        public DateTimeOffset? DueDate { get; set; }
+        public DateTime? DueDate { get; set; }
 
-        public DateTimeOffset CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-        public DateTimeOffset UpdatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     }
 
     public class TaskAssignment
@@ -49,6 +49,6 @@ namespace CapTask.Server.Models
         [BsonRepresentation(BsonType.String)]
         public TaskRole Role { get; set; } = TaskRole.Assignee;
 
-        public DateTimeOffset AssignedAt { get; set; } = DateTime.UtcNow;
+        public DateTime AssignedAt { get; set; } = DateTime.UtcNow;
     }
 }

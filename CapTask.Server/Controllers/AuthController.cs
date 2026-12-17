@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace CapTask.Server.Controllers
 {
     [ApiController]
-    [Route("api/[controller]")]
+    [Route("API/[controller]")]
     public class AuthController(AuthServices authService, UserServices userServices, ILogger<AuthController> logger) : ControllerBase
     {
 
@@ -34,11 +34,11 @@ namespace CapTask.Server.Controllers
         }
 
         [HttpPost("login")]
-        public async Task<IActionResult> Login(HttpResponse res, [FromBody] LoginRequestDTO loginRequest, CancellationToken ct)
+        public async Task<IActionResult> Login([FromBody] LoginRequestDTO loginRequest, CancellationToken ct)
         {
             try
             {
-                var result = await authService.LoginAsync(res, loginRequest, ct);
+                var result = await authService.LoginAsync(Response,loginRequest, ct);
 
                 if (!result.IsSuccess)
                 {
@@ -84,6 +84,41 @@ namespace CapTask.Server.Controllers
                     "An unexpected error occurred during registration."
                     );
             }
+        }
+
+        [HttpPost("forgot-password")]
+        public async Task<IActionResult> ForgotPassword([FromBody] string email)
+        {
+            try
+            {
+                return Ok();
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error occurred during forgot password.");
+                return StatusCode(
+                    StatusCodes.Status500InternalServerError,
+                    "An unexpected error occurred during registration."
+                    );
+            }
+        }
+
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword(string password)
+        {
+            try
+            {
+                return Ok();
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error occurred during forgot password.");
+                return StatusCode(
+                    StatusCodes.Status500InternalServerError,
+                    "An unexpected error occurred during registration."
+                    );
+            }
+
         }
     }
 }

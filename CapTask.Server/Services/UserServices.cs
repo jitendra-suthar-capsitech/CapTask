@@ -14,7 +14,7 @@ namespace CapTask.Server.Services
         Task<APIResponse> ClearRefreshTokenAsync(string refreshToken, CancellationToken ct);
     }
 
-    public class UserServices(IMongoDatabase db)
+    public class UserServices(IMongoDatabase db) : IUserServices
     {
         private readonly IMongoCollection<User> userCollection = db.GetCollection<User>("Users");
 

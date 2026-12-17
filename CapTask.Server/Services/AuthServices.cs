@@ -1,17 +1,19 @@
-﻿using BCrypt.Net;
-using CapTask.Server.Data;
+﻿using CapTask.Server.Data;
 using CapTask.Server.DTOs;
 using CapTask.Server.Models;
-using Microsoft.IdentityModel.Tokens;
-using MongoDB.Driver;
-using System.IdentityModel.Tokens.Jwt;
-using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 
 namespace CapTask.Server.Services
 {
-    public class AuthServices(UserServices _userServices, TokenServices _tokenService)
+    public interface IAuthServices
+    {
+        Task<APIResponse> RegisterAsync(RegisterRequestDTO request, CancellationToken ct);
+        Task<APIResponse<AuthResponseDTO>> LoginAsync(HttpResponse res, LoginRequestDTO request, CancellationToken ct);
+        Task<APIResponse> ForgotPasswordAsync(string email);
+    }
+
+    public class AuthServices(UserServices _userServices, TokenServices _tokenService) : IAuthServices
     {
         private readonly UserServices userServices = _userServices;
         private readonly TokenServices tokenServices = _tokenService;
@@ -50,7 +52,6 @@ namespace CapTask.Server.Services
 
         public async Task<APIResponse<AuthResponseDTO>> LoginAsync(HttpResponse res, LoginRequestDTO request, CancellationToken ct)
         {
-            var response = new APIResponse<AuthResponseDTO>();
             var existingUser = await userServices.GetUserByEmailAsync(request.Email, ct);
 
             if (existingUser is null)
@@ -77,7 +78,6 @@ namespace CapTask.Server.Services
             });
 
             var hashedToken = SHA256.HashData(Encoding.UTF8.GetBytes(rawRefreshToken));
-
             var refreshToken = Convert.ToBase64String(hashedToken);
 
             await userServices.UpdateRefreshTokenAsync(existingUser.Id, refreshToken, refreshTokenExpiry, ct);
@@ -92,5 +92,10 @@ namespace CapTask.Server.Services
                 );
         }
 
+        public async Task<APIResponse> ForgotPasswordAsync(string email)
+        {
+
+            return APIResponse.Ok();
+        }
     }
 }

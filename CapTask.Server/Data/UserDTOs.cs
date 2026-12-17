@@ -10,7 +10,7 @@ public class UserDTO
     public string Email { get; set; } = null!;
     public UserRole Role { get; set; } = UserRole.User;
     public bool IsActive { get; set; } = true;
-    public DateTimeOffset? CreatedAt { get; set; }
+    public DateTime? CreatedAt { get; set; }
 }
 
 public class RegisterRequestDTO
