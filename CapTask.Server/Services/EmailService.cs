@@ -4,24 +4,44 @@ using SendGrid.Helpers.Mail;
 
 namespace CapTask.Server.Services
 {
-    public interface IEmailServices
+    public interface IEmailService
     {
-        Task<APIResponse> SendEmailAsync(string toEmail, string subject, string body,string? plainTextBody);
+        Task<APIResponse> SendEmailAsync(string toEmail, string subject, string htmlBody, string? plainTextBody = null, CancellationToken ct = default);
     }
-    public class EmailService(IConfiguration config) : IEmailServices
+
+    public class EmailService(ISendGridClient sendGridClient, IConfiguration config) : IEmailService
     {
-        public async Task<APIResponse> SendEmailAsync(string toEmail, string subject, string body,string? plainTextBody)
+        public async Task<APIResponse> SendEmailAsync(string toMail, string subject, string htmlBody, string? plainTextBody = null, CancellationToken ct = default)
         {
-            var key = config["SendGrid:ApiKey"];
-            var from = config["SendGrid:FromEmail"];
+            var fromMail = config["SendGrid:FromEmail"];
             var fromName = config["SendGrid:FromName"];
 
-            var client = new SendGridClient(key);
-            var fromAddress = new EmailAddress(from, fromName);
+            if (fromMail is null)
+                return APIResponse.Fail("from mail not provided");
 
-            var toEamilAddress = new EmailAddress(toEmail);
+            var fromAddress = new EmailAddress(fromMail, fromName);
+            var toMailAddress = new EmailAddress(toMail);
 
-            return APIResponse.Ok();
+            var sandboxMode = config.GetValue("SendGrid:SandboxMode", false);
+            var message = MailHelper.CreateSingleEmail(fromAddress, toMailAddress, subject, plainTextBody, htmlBody);
+
+            if (sandboxMode)
+            {
+                message.MailSettings = new MailSettings
+                {
+                    SandboxMode = new SandboxMode { Enable = true }
+                };
+            }
+
+            var response = await sendGridClient.SendEmailAsync(message, ct);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorBody = await response.Body.ReadAsStringAsync(ct);
+                return APIResponse.Fail(errorBody, (int)response.StatusCode);
+            }
+
+            return APIResponse.Ok("Email sent successfully", (int)response.StatusCode);
         }
     }
 }

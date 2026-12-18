@@ -6,7 +6,7 @@ namespace CapTask.Server.Controllers
 {
     [ApiController]
     [Route("API/[controller]")]
-    public class AuthController(AuthServices authService, UserServices userServices, ILogger<AuthController> logger) : ControllerBase
+    public class AuthController(IAuthServices authServices, IUserServices userServices, ILogger<AuthController> logger) : ControllerBase
     {
 
         [HttpPost("register")]
@@ -14,7 +14,7 @@ namespace CapTask.Server.Controllers
         {
             try
             {
-                var result = await authService.RegisterAsync(request, ct);
+                var result = await authServices.RegisterAsync(request, ct);
                 if (!result.IsSuccess)
                 {
                     return StatusCode(result.StatusCode, result);
@@ -38,7 +38,7 @@ namespace CapTask.Server.Controllers
         {
             try
             {
-                var result = await authService.LoginAsync(Response,loginRequest, ct);
+                var result = await authServices.LoginAsync(Response, loginRequest, ct);
 
                 if (!result.IsSuccess)
                 {
@@ -87,35 +87,45 @@ namespace CapTask.Server.Controllers
         }
 
         [HttpPost("forgot-password")]
-        public async Task<IActionResult> ForgotPassword([FromBody] string email)
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequestDTO request, CancellationToken ct)
         {
             try
             {
-                return Ok();
+                if (string.IsNullOrWhiteSpace(request.Email))
+                    return BadRequest(new { message = "Please provide a email" });
+
+                var result = await authServices.ForgotPasswordAsync(request.Email, ct);
+                return Ok(result);
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Error occurred during forgot password.");
                 return StatusCode(
                     StatusCodes.Status500InternalServerError,
-                    "An unexpected error occurred during registration."
+                    "An unexpected error occurred."
                     );
             }
         }
 
         [HttpPost("reset-password")]
-        public async Task<IActionResult> ResetPassword(string password)
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequestDTO request, CancellationToken ct)
         {
             try
             {
-                return Ok();
+                var result = await authServices.ResetPasswordAsync(request, ct);
+                if (!result.IsSuccess)
+                {
+                    return StatusCode(result.StatusCode, result.Message);
+                }
+
+                return Ok(result);
             }
             catch (Exception ex)
             {
                 logger.LogError(ex, "Error occurred during forgot password.");
                 return StatusCode(
                     StatusCodes.Status500InternalServerError,
-                    "An unexpected error occurred during registration."
+                    "An unexpected error occurred during reseting password."
                     );
             }
 

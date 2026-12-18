@@ -6,7 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace CapTask.Server.Models
 {
-    public class User 
+    public class User
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
@@ -27,9 +27,13 @@ namespace CapTask.Server.Models
         [BsonRepresentation(BsonType.String)]
         public UserRole Role { get; set; } = UserRole.User;
 
-        public string? RefreshToken { get; set; } 
+        public string? RefreshToken { get; set; }
 
         public DateTime? RefreshTokenExpiryTime { get; set; }
+
+        public string? PasswordRestToken { get; set; } = string.Empty;
+
+        public DateTime? PasswordRestTokenExpiryAt { get; set; }
 
         public bool IsActive { get; set; } = true;
 

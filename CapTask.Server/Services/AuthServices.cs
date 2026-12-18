@@ -1,6 +1,8 @@
 ﻿using CapTask.Server.Data;
 using CapTask.Server.DTOs;
 using CapTask.Server.Models;
+using Microsoft.AspNetCore.WebUtilities;
+using MongoDB.Driver;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -10,27 +12,22 @@ namespace CapTask.Server.Services
     {
         Task<APIResponse> RegisterAsync(RegisterRequestDTO request, CancellationToken ct);
         Task<APIResponse<AuthResponseDTO>> LoginAsync(HttpResponse res, LoginRequestDTO request, CancellationToken ct);
-        Task<APIResponse> ForgotPasswordAsync(string email);
+        Task<APIResponse> ForgotPasswordAsync(string email, CancellationToken ct = default);
+        Task<APIResponse> ResetPasswordAsync(ResetPasswordRequestDTO request, CancellationToken ct = default);
     }
 
-    public class AuthServices(UserServices _userServices, TokenServices _tokenService) : IAuthServices
+    public class AuthServices(IMongoDatabase db, IUserServices _userServices, ITokenServices _tokenService, IEmailService _emailService, IConfiguration config) : IAuthServices
     {
-        private readonly UserServices userServices = _userServices;
-        private readonly TokenServices tokenServices = _tokenService;
+        private readonly IMongoCollection<User> userCollection = db.GetCollection<User>("Users");
+        private readonly IUserServices userServices = _userServices;
+        private readonly ITokenServices tokenServices = _tokenService;
 
-        public async Task<APIResponse> RegisterAsync(RegisterRequestDTO request, CancellationToken ct)
+        public async Task<APIResponse> RegisterAsync(RegisterRequestDTO request, CancellationToken ct = default)
         {
-            var response = new APIResponse();
             var existingUser = await userServices.GetUserByEmailAsync(request.Email, ct);
 
             if (existingUser is not null)
-            {
-                response.StatusCode = 409;
-                response.IsSuccess = false;
-                response.Message = "Account already exists.";
-
-                return response;
-            }
+                return APIResponse.Fail("Account already exists.", 409);
 
             var user = new User
             {
@@ -43,14 +40,10 @@ namespace CapTask.Server.Services
 
             await userServices.CreateUserAsync(user, ct);
 
-            response.IsSuccess = true;
-            response.StatusCode = 201;
-            response.Message = "Account registered successfully.";
-
-            return response;
+            return APIResponse.Ok("Account registered successfully.", 201);
         }
 
-        public async Task<APIResponse<AuthResponseDTO>> LoginAsync(HttpResponse res, LoginRequestDTO request, CancellationToken ct)
+        public async Task<APIResponse<AuthResponseDTO>> LoginAsync(HttpResponse res, LoginRequestDTO request, CancellationToken ct = default)
         {
             var existingUser = await userServices.GetUserByEmailAsync(request.Email, ct);
 
@@ -80,7 +73,11 @@ namespace CapTask.Server.Services
             var hashedToken = SHA256.HashData(Encoding.UTF8.GetBytes(rawRefreshToken));
             var refreshToken = Convert.ToBase64String(hashedToken);
 
-            await userServices.UpdateRefreshTokenAsync(existingUser.Id, refreshToken, refreshTokenExpiry, ct);
+            var update = Builders<User>.Update
+                .Set(u => u.RefreshToken, refreshToken)
+                .Set(u => u.RefreshTokenExpiryTime, refreshTokenExpiry);
+
+            await userServices.UpdateUserAsync(existingUser.Id, update, ct);
 
             return APIResponse<AuthResponseDTO>.Ok(
                 new AuthResponseDTO
@@ -92,10 +89,58 @@ namespace CapTask.Server.Services
                 );
         }
 
-        public async Task<APIResponse> ForgotPasswordAsync(string email)
+        public async Task<APIResponse> ForgotPasswordAsync(string email, CancellationToken ct = default)
         {
+            const string genericMessage = "We've sent the reset link to your email. Please check your inbox to continue";
 
-            return APIResponse.Ok();
+            var user = await userServices.GetUserByEmailAsync(email, ct);
+
+            if (user is null)
+                return APIResponse.Ok(genericMessage);
+
+            var rawResetToken = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
+            var hashedResetToken = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(rawResetToken)));
+            var resetTokenExpiryAt = DateTime.UtcNow.AddMinutes(10);
+
+            var update = Builders<User>.Update
+                .Set(u => u.PasswordRestToken, hashedResetToken)
+                .Set(u => u.PasswordRestTokenExpiryAt, resetTokenExpiryAt);
+
+
+            await userServices.UpdateUserAsync(user.Id, update, ct);
+
+            var clientURL = config["ClientBaseURL"];
+            var resetLink = $"{clientURL}/reset-password?userId={user.Id}&token={rawResetToken}";
+
+            var htmlBody = $"""
+            <p>You requested a password reset.</p>
+            <p><a href="{resetLink}">Click here to reset your password</a></p>
+            <p>This link expires in 10 minutes.</p>
+            """;
+            var plainTextBody = $"Reset your password using this link (expires in 10 minutes): {resetLink}";
+
+            var emailResult = await _emailService.SendEmailAsync(user.Email, "Reset your password", htmlBody, plainTextBody, ct);
+
+            return APIResponse.Ok(genericMessage, emailResult.StatusCode);
+        }
+
+        public async Task<APIResponse> ResetPasswordAsync(ResetPasswordRequestDTO request, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(request.Password) || string.IsNullOrWhiteSpace(request.Token))
+                return APIResponse.Fail("Password or token is missing");
+
+            var hashedToken = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(request.Token)));
+
+            var user = await userCollection.Find(u => u.PasswordRestToken == hashedToken).FirstOrDefaultAsync(ct);
+
+            var newPasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password);
+
+            var result = await userServices.ResetPasswordAsync(hashedToken, newPasswordHash, ct);
+
+            if (result.MatchedCount == 0)
+                return APIResponse.Fail("Invalid or expired password reset token.");
+
+            return APIResponse.Ok("Password has been reset succeessfully.");
         }
     }
 }

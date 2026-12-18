@@ -36,6 +36,22 @@ public class LoginRequestDTO
     public string Password { get; set; } = null!;
 }
 
+public class ForgotPasswordRequestDTO
+{
+    [Required]
+    [EmailAddress]
+    public string Email { get; set; } = null!;
+}
+
+public class ResetPasswordRequestDTO
+{
+    [Required]
+    public string Token { get; set; } = null!;
+
+    [Required]
+    public string Password { get; set; } = null!;
+}
+
 public class AuthResponseDTO
 {
     public string AccessToken { get; set; } = null!;
